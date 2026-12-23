@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'username', 'globalName', 'avatar', 'isDemo', 'updatedAt'])
+        && data.id is string && data.id.size() <= 128
+        && data.username is string && data.username.size() <= 128
+        && data.globalName is string && data.globalName.size() <= 128
+        && data.avatar is string && data.avatar.size() <= 512
+        && data.isDemo is bool
+        && data.updatedAt is string;
+    }
+
+    function isValidBot(data) {
+      return data.keys().hasAll(['botToken', 'clientId', 'prefix', 'botName', 'status', 'guildCount', 'customCommands', 'pingerUrl', 'keepAliveActive', 'invitePermissions'])
+        && data.botToken is string && data.botToken.size() <= 200
+        && data.clientId is string && data.clientId.size() <= 128
+        && data.prefix is string && data.prefix.size() <= 10
+        && data.botName is string && data.botName.size() <= 128
+        && data.guildCount is int
+        && data.customCommands is list
+        && data.pingerUrl is string
+        && data.keepAliveActive is bool
+        && data.invitePermissions is string;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow write: if isValidId(userId) && isValidUser(request.resource.data);
+    }
+
+    match /levels/{levelId} {
+      allow read, write: if true;
+    }
+
+    match /emoji_scores/{scoreId} {
+      allow read, write: if true;
+    }
+
+    match /guild_configs/{guildId} {
+      allow read, write: if true;
+    }
+
+    match /bots/{botId} {
+      allow get: if isValidId(botId);
+      allow list: if true;
+      allow write: if isValidId(botId) && isValidBot(request.resource.data);
+    }
+  }
+}

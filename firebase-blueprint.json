@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Discord User profile authenticated via server-side OAuth callback",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "username": { "type": "string" },
+        "globalName": { "type": "string" },
+        "avatar": { "type": "string" },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "username", "globalName", "avatar", "isDemo", "updatedAt"]
+    },
+    "Bot": {
+      "title": "Bot",
+      "description": "Discord Bot hosting configuration and pinger engine statistics",
+      "type": "object",
+      "properties": {
+        "botToken": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientSecret": { "type": "string" },
+        "prefix": { "type": "string" },
+        "botName": { "type": "string" },
+        "botAvatar": { "type": "string" },
+        "status": { "type": "string" },
+        "guildCount": { "type": "integer" },
+        "customCommands": { "type": "array" },
+        "pingerUrl": { "type": "string" },
+        "keepAliveActive": { "type": "boolean" },
+        "invitePermissions": { "type": "string" },
+        "uptimeStart": { "type": "string" },
+        "lastPing": { "type": "string" },
+        "pingCount": { "type": "integer" },
+        "pingerStatus": { "type": "string" },
+        "pingerResponseCode": { "type": "integer" }
+      },
+      "required": ["botToken", "clientId", "prefix", "botName", "status", "guildCount", "customCommands", "pingerUrl", "keepAliveActive", "invitePermissions"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Stores logged-in Discord user context"
+    },
+    "bots/{botId}": {
+      "schema": "Bot",
+      "description": "Stores individual Discord bot integration configurations and background ping ticks"
+    }
+  }
+}

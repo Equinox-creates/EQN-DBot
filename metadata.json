@@ -1,0 +1,6 @@
+{
+  "name": "EQNS",
+  "description": "A high-performance dark-themed management dashboard for configuring and hosting Discord bots 24/7 with OAuth2 sign-in, Firestore persistence, and smart keep-alive utilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

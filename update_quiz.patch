@@ -1,0 +1,124 @@
+--- src/emojiQuiz.ts
++++ src/emojiQuiz.ts
+@@ -8,6 +8,11 @@
+   PermissionFlagsBits,
+   TextChannel,
+-  EmbedBuilder
++  EmbedBuilder,
++  AttachmentBuilder
+ } from "discord.js";
++import satori from "satori";
++import { Resvg } from "@resvg/resvg-js";
++import { html } from "satori-html";
+ 
+ export interface EmojiQuestion {
+@@ -94,6 +99,50 @@
+   }
+ }
+ 
++// Banner Generation
++let fontBuffer: Buffer | null = null;
++async function getFontBuffer() {
++  if (fontBuffer) return fontBuffer;
++  const fontPath = path.join(process.cwd(), "Roboto-Regular.ttf");
++  if (fs.existsSync(fontPath)) {
++    fontBuffer = fs.readFileSync(fontPath);
++  } else {
++    const res = await fetch("https://github.com/google/fonts/raw/main/ofl/roboto/Roboto-Regular.ttf");
++    fontBuffer = Buffer.from(await res.arrayBuffer());
++    fs.writeFileSync(fontPath, fontBuffer);
++  }
++  return fontBuffer;
++}
++
++async function generateQuizBanner(): Promise<Buffer> {
++  const font = await getFontBuffer();
++  const markup = html`<div style="display: flex; width: 800px; height: 200px; background-image: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; align-items: center; justify-content: center; font-family: Roboto; overflow: hidden; position: relative;">
++    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-image: radial-gradient(circle at center, rgba(255,255,255,0.1) 0%, transparent 70%);"></div>
++    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.25); width: 100%; height: 100%; border-radius: 16px; z-index: 10;">
++       <div style="color: white; font-size: 64px; font-weight: bold; letter-spacing: 8px; text-shadow: 0px 4px 15px rgba(0,0,0,0.6);">EMOJI QUIZ</div>
++       <div style="color: #FFD700; font-size: 24px; font-weight: bold; letter-spacing: 4px; margin-top: 15px; text-transform: uppercase;">Guess the hidden phrase</div>
++    </div>
++  </div>`;
++  const svg = await satori(markup, {
++    width: 800,
++    height: 200,
++    fonts: [{ name: 'Roboto', data: font, weight: 400, style: 'normal' }]
++  });
++  const resvg = new Resvg(svg);
++  return resvg.render().asPng();
++}
++
++async function generateWinnerBanner(winnerName: string, points: number): Promise<Buffer> {
++  const font = await getFontBuffer();
++  const markup = html`<div style="display: flex; width: 800px; height: 150px; background-image: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); border-radius: 12px; align-items: center; justify-content: center; font-family: Roboto; position: relative; overflow: hidden;">
++    <div style="position: absolute; top: -50%; left: -50%; right: -50%; bottom: -50%; background-image: radial-gradient(circle at center, rgba(255,255,255,0.2) 0%, transparent 60%);"></div>
++    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.3); width: 100%; height: 100%; border-radius: 12px; z-index: 10;">
++       <div style="color: white; font-size: 42px; font-weight: bold; text-shadow: 0px 2px 8px rgba(0,0,0,0.4); text-transform: uppercase;">\${winnerName} WINS!</div>
++       <div style="color: #FFF; font-size: 22px; font-weight: bold; margin-top: 10px; background-color: rgba(0,0,0,0.5); padding: 5px 20px; border-radius: 20px;">+1 Quiz Point  •  +10 XP</div>
++    </div>
++  </div>`;
++  const svg = await satori(markup, {
++    width: 800,
++    height: 150,
++    fonts: [{ name: 'Roboto', data: font, weight: 400, style: 'normal' }]
++  });
++  const resvg = new Resvg(svg);
++  return resvg.render().asPng();
++}
++
+ // Set up the slash command builder
+ export const setEmojiQuizCommand = new SlashCommandBuilder()
+@@ -137,13 +226,17 @@
+   const randomQuestion = emojiQuestions[Math.floor(Math.random() * emojiQuestions.length)];
+   activeQuestions.set(channel.id, randomQuestion);
+ 
++  const bannerBuffer = await generateQuizBanner();
++  const attachment = new AttachmentBuilder(bannerBuffer, { name: "quiz_banner.png" });
++
+   const embed = new EmbedBuilder()
+-    .setTitle("🧩 EMOJI QUIZ 🧩")
+-    .setDescription(\`Guess the word or phrase represented by these emojis:\n\n# **\${randomQuestion.emojis}**\n\n💡 **Hint:** \${randomQuestion.hint}\n\n*Type your answer directly in this channel!*\`)
+-    .setColor("#FFD700")
+-    .setFooter({ text: "Be the first to guess correctly to earn points!" })
+-    .setTimestamp();
++    .setTitle("🤔 **WHAT DO THESE EMOJIS MEAN?** 🤔")
++    .setDescription(\`\\n# **\${randomQuestion.emojis}**\\n\\n💡 **Hint:** \\\`\${randomQuestion.hint}\\\`\\n\\n*Type your answer directly in this channel! First to guess it right wins! 🚀*\`)
++    .setColor("#2b2d31")
++    .setImage("attachment://quiz_banner.png")
++    .setFooter({ text: "Emoji Quiz • Next question appears automatically" });
+ 
+-  await channel.send({ embeds: [embed] });
++  await channel.send({ embeds: [embed], files: [attachment] });
+ }
+ 
+@@ -201,16 +294,22 @@
+     }
+ 
++    const cleanName = message.author.username.replace(/[^\\x20-\\x7E]/g, '').trim() || "User";
++    const winnerBannerBuffer = await generateWinnerBanner(cleanName, newScore);
++    const attachment = new AttachmentBuilder(winnerBannerBuffer, { name: "winner_banner.png" });
++
+     const embed = new EmbedBuilder()
+-      .setTitle("🎉 CORRECT ANSWER! 🎉")
+-      .setDescription(\`<@\${message.author.id}> guessed **\${currentQuestion.answer}** correctly!\\n\\n🏆 **Points Earned:** +1 Quiz Point & +10 XP\\n⭐ **Total Quiz Score:** \${newScore} Points\`)
++      .setDescription(\`🎉 <@\${message.author.id}> got it right!\\n\\nThe answer was **\${currentQuestion.answer.toUpperCase()}**!\\n\\n🏆 **Total Quiz Score:** \${newScore} Points\\n\\n*The next question will arrive in 20 seconds...*\`)
+       .setColor("#00FF00")
+-      .setTimestamp();
++      .setImage("attachment://winner_banner.png");
+ 
+-    await (message.channel as any).send({ embeds: [embed] });
++    await (message.channel as any).send({ embeds: [embed], files: [attachment] });
++
++    // Clear active question so we don't process further answers
++    activeQuestions.delete(message.channel.id);
+     
+-    // Ask a new question after a small delay
++    // Ask a new question after a longer delay
+     setTimeout(async () => {
+       if (message.channel.isTextBased()) {
+         await askNewQuestion(message.channel as any);
+       }
+-    }, 3000);
++    }, 20000);
+   } else {
